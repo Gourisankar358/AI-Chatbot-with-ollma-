@@ -87,16 +87,27 @@ Build with `npm run build` and `npm run build:api`; start with `npm start` and `
 
 This project uses Husky and lint-staged after `npm install`:
 
+- `commit-msg`: Rejects commit messages that do not follow the Conventional Commits format.
 - `pre-commit`: Formats and ESLint-fixes staged JavaScript, TypeScript, CSS, JSON, and Markdown files.
 - `pre-push`: Runs `npm run check`, including formatting validation, frontend lint, frontend type checking, frontend build, and backend build.
 
-Run these checks manually with:
+### Commit message format
 
-- `npm run format:check`
-- `npm run lint`
-- `npm run typecheck`
-- `npm run build`
-- `npm run build:api`
-- `npm run check`
+Commits must start with one approved type followed by a short description:
+
+```text
+<type>(<optional scope>): <description>
+```
+
+Examples:
+
+```text
+feat(auth): add account dropdown
+fix(chat): prevent duplicate session requests
+docs: update setup instructions
+chore: configure commitlint
+```
+
+Approved types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, and `test`.
 
 # AI-Chatbot-with-ollma-
