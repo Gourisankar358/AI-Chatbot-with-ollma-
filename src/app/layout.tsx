@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AppProviders } from "./providers";
 import { SiteFooter } from "@/shared/components/layout/SiteFooter";
 import "./globals.css";
+import type { PropsWithChildren } from "react";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   description: "A private chat interface powered by your local AI stack.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: PropsWithChildren) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
