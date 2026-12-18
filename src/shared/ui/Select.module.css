@@ -1,0 +1,46 @@
+.select {
+  appearance: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: none;
+  background: #fbfcf8;
+  color: var(--ink);
+  cursor: pointer;
+  font-family: inherit;
+  text-overflow: ellipsis;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background 160ms ease;
+}
+
+.select:hover:not(:disabled) {
+  border-color: #b7c3b6;
+  background: #fff;
+}
+
+.select:focus-visible {
+  border-color: #839b81;
+  box-shadow: 0 0 0 3px #839b8125;
+}
+
+.select:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.small {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.medium {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.fullWidth {
+  width: 100%;
+}

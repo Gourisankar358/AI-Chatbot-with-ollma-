@@ -1,0 +1,47 @@
+{
+  "name": "gs-chat-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "dev:api": "npm --prefix server run dev",
+    "build:api": "npm --prefix server run build",
+    "start:api": "npm --prefix server run start",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "lint:fix": "eslint --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm --prefix server run build",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "@reduxjs/toolkit": "^2.16.0",
+    "@tanstack/react-query": "^5.108.8",
+    "axios": "^1.22.0",
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-redux": "^9.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,jsx,ts,tsx,css,json,md}": [
+      "prettier --write",
+      "eslint --fix"
+    ]
+  }
+}
