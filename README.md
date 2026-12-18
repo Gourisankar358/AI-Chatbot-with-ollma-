@@ -1,0 +1,102 @@
+# GS
+
+A full-stack chatbot with a Next.js frontend and a separate Express API. The API stores conversations in MongoDB and calls a local Ollama model through LangChain.
+
+## Structure
+
+```text
+src/
+	app/                 Next.js route, layout, and global styles
+	features/auth/       Login, registration, auth state, route gate
+	features/chat/
+	  api/               Chat API client
+	  types/             Chat UI and API types
+	  ChatInterface.tsx  Chat feature entry component
+server/
+	src/config/          Environment and database setup
+	src/modules/auth/    User, credentials, refresh-session handling
+	src/modules/chat/    Chat controller, validation, service, repository, model
+	src/middleware/      Authentication and shared API errors
+	src/routes/          API route composition and health endpoint
+	src/app.ts           Express middleware setup
+	src/server.ts        Database lifecycle and HTTP server startup
+```
+
+## Requirements
+
+- Node.js 20.19 or newer
+- MongoDB running locally or a MongoDB connection string
+- Ollama running locally with the configured model available
+
+## Run locally
+
+Install the frontend and API packages:
+
+```bash
+npm install
+npm install --prefix server
+```
+
+Copy `.env.example` to `.env.local` and `server/.env.example` to `server/.env`. Change `MONGODB_URI` if MongoDB is not local. In development, the API generates temporary JWT secrets when they are missing or still use the example placeholders; restarting the API invalidates existing refresh cookies. For production, generate two different secrets and set `ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` in the deployment environment:
+
+```bash
+openssl rand -base64 48
+openssl rand -base64 48
+```
+
+Then fetch the default Ollama model:
+
+```bash
+ollama pull llama3.2
+```
+
+Run the frontend and API in separate terminals:
+
+```bash
+npm run dev
+npm run dev:api
+```
+
+Open http://localhost:3000. The API health check is at http://localhost:4000/api/health.
+
+Registration requires a valid email and a password of at least 12 characters. `POST /api/auth/register` and `POST /api/auth/login` return a short-lived access token and set a rotating refresh token in an HTTP-only cookie. The browser keeps the access token in React state only; `POST /api/auth/refresh` restores it after reload. `POST /api/auth/logout` revokes the refresh session.
+
+Chat routes require a bearer access token. `GET /api/chat/sessions` lists the signed-in user's conversations, `GET /api/chat/sessions/:conversationId` loads one transcript, and `POST /api/chat` adds a turn. The session dropdown shows a preview from each conversation's first prompt and switches between the user's own sessions.
+
+## Backend logging
+
+The API writes structured Pino logs to stdout. HTTP logs include an `x-request-id` response header and a `[GS API][http]` component prefix; application logs use prefixes such as `[GS API][auth.service]`, `[GS API][chat.service]`, and `[GS API][database]`. Set `LOG_LEVEL=debug` for repository-level details or `warn`/`error` to reduce production volume. Passwords, access tokens, refresh tokens, authorization headers, cookies, query strings, and chat message contents are not logged.
+
+## Production
+
+Build with `npm run build` and `npm run build:api`; start with `npm start` and `npm run start:api`. Configure unique secrets through the deployment environment and serve over HTTPS. The refresh cookie is `SameSite=Strict`, so deploy the frontend and API on the same site. Use a shared rate-limit store when running multiple API instances. The MongoDB pool uses driver defaults; monitor connection utilization under real traffic before changing pool settings.
+
+## Available Scripts
+
+- `npm run dev`: Starts the development server for the frontend.
+- `npm run dev:api`: Starts the development server for the API.
+- `npm run build`: Builds the frontend for production.
+- `npm run build:api`: Builds the API for production.
+- `npm start`: Starts the production server for the frontend.
+- `npm run start:api`: Starts the production server for the API.
+- `npm run lint`: Runs the linter to check for code quality and style issues.
+- `npm run format`: Formats the codebase according to the defined style guidelines.
+- `npm run prepare`: Sets up Husky hooks for Git commit and push workflows.
+
+### Husky Commit/Push Workflows
+
+This project uses Husky and lint-staged after `npm install`:
+
+- `pre-commit`: Formats and ESLint-fixes staged JavaScript, TypeScript, CSS, JSON, and Markdown files.
+- `pre-push`: Runs `npm run check`, including formatting validation, frontend lint, frontend type checking, frontend build, and backend build.
+
+Run these checks manually with:
+
+- `npm run format:check`
+- `npm run lint`
+- `npm run typecheck`
+- `npm run build`
+- `npm run build:api`
+- `npm run check`
+
+# AI-Chatbot-with-ollma-
