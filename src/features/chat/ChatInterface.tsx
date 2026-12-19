@@ -36,10 +36,14 @@ export function ChatInterface() {
     queryFn: () => listChatSessions(),
     enabled: Boolean(user),
   });
+  const sessions = sessionsQuery.data?.sessions ?? [];
+  const activeSessionExists = Boolean(
+    conversationId && sessions.some((session) => session.conversationId === conversationId),
+  );
   const sessionQuery = useQuery({
     queryKey: [...sessionQueryKey, conversationId],
     queryFn: () => getChatSession(conversationId!),
-    enabled: Boolean(user && conversationId),
+    enabled: Boolean(user && activeSessionExists),
   });
   const sendMutation = useMutation({
     mutationFn: (input: { conversationId: string; message: string }) => sendChatMessage(input),
@@ -55,13 +59,20 @@ export function ChatInterface() {
       notify(requestError.message, "error");
     },
   });
-  const sessions = sessionsQuery.data?.sessions ?? [];
   const isSending = sendMutation.isPending;
   const isLoadingSession = sessionQuery.isFetching;
   const isLoadingSessions = sessionsQuery.isLoading;
 
   useEffect(() => {
-    if (sessionsQuery.error) notify(sessionsQuery.error.message, "error");
+    if (
+      sessionsQuery.error &&
+      !(
+        sessionsQuery.error instanceof Error &&
+        sessionsQuery.error.message.includes("Chat session not found")
+      )
+    ) {
+      notify(sessionsQuery.error.message, "error");
+    }
   }, [notify, sessionsQuery.error]);
 
   useEffect(() => {
@@ -127,10 +138,10 @@ export function ChatInterface() {
         })),
       );
     } catch (requestError) {
-      notify(
-        requestError instanceof Error ? requestError.message : "Unable to load that session.",
-        "error",
-      );
+      const message =
+        requestError instanceof Error ? requestError.message : "Unable to load that session.";
+      if (message.includes("Chat session not found")) return;
+      notify(message, "error");
     }
   }
 
@@ -281,17 +292,21 @@ export function ChatInterface() {
             </div>
           ) : (
             <div className={styles.messageList}>
-              {messages.map((message) => (
-                <article
-                  className={message.role === "user" ? styles.userMessage : styles.assistantMessage}
-                  key={message.id}
-                >
-                  {message.role === "assistant" && (
+              {messages.map((message) =>
+                message.role === "user" ? (
+                  <div className={styles.userMessageGroup} key={message.id}>
+                    <span className={styles.userLabel}>{user?.name ?? user?.email ?? "You"}</span>
+                    <article className={styles.userMessage}>
+                      <p>{message.content}</p>
+                    </article>
+                  </div>
+                ) : (
+                  <article className={styles.assistantMessage} key={message.id}>
                     <span className={styles.assistantLabel}>GS</span>
-                  )}
-                  <p>{message.content}</p>
-                </article>
-              ))}
+                    <p>{message.content}</p>
+                  </article>
+                ),
+              )}
               {isSending && (
                 <div className={styles.thinking} role="status">
                   <span /> <span /> <span />

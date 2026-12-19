@@ -59,6 +59,20 @@ npm run dev:api
 
 Open http://localhost:3000. The API health check is at http://localhost:4000/api/health.
 
+## Run with Docker Compose
+
+Docker Compose starts the frontend, API, MongoDB, and Ollama. Copy `.env.compose.example` to `.env`, set two distinct random secrets, then start the stack:
+
+```bash
+cp .env.compose.example .env
+docker compose up --build -d
+docker compose exec ollama ollama pull llama3.2
+```
+
+Open http://localhost:3000. The first model download can take a while; Ollama keeps models in a named volume. MongoDB data is also stored in a named volume. The API health check is available at http://localhost:4000/api/health. To stop containers while keeping data, run `docker compose down`. `docker compose down -v` also deletes the MongoDB and Ollama data volumes.
+
+On pushes to `main` and version tags, GitHub Actions builds and publishes frontend and backend images to GitHub Container Registry (GHCR); pull requests build without publishing. Make the packages public or authenticate to GHCR on the deployment host before pulling private images.
+
 Registration requires a valid email and a password of at least 12 characters. `POST /api/auth/register` and `POST /api/auth/login` return a short-lived access token and set a rotating refresh token in an HTTP-only cookie. The browser keeps the access token in React state only; `POST /api/auth/refresh` restores it after reload. `POST /api/auth/logout` revokes the refresh session.
 
 Chat routes require a bearer access token. `GET /api/chat/sessions` lists the signed-in user's conversations, `GET /api/chat/sessions/:conversationId` loads one transcript, and `POST /api/chat` adds a turn. The session dropdown shows a preview from each conversation's first prompt and switches between the user's own sessions.

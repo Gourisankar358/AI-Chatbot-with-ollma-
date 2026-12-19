@@ -74,7 +74,11 @@ export function configureAuthInterceptors(store: AppStore, onError?: ApiErrorNot
           getResponseErrorMessage(error) ??
           error.message ??
           "The request failed. Please try again.";
-        notifyError(message);
+        const isMissingChatSession =
+          error.response?.status === 404 &&
+          typeof config?.url === "string" &&
+          /\/chat\/sessions\/[^/]+/.test(config.url);
+        if (!isMissingChatSession) notifyError(message);
         error.message = message;
         return Promise.reject(error);
       }
