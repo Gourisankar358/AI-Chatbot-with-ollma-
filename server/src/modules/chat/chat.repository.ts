@@ -69,3 +69,21 @@ export function getUserSession(userId: string, conversationId: string) {
     .lean()
     .exec();
 }
+
+export async function renameUserSession(userId: string, conversationId: string, summary: string) {
+  return ConversationModel.findOneAndUpdate(
+    { userId, conversationId },
+    { $set: { summary } },
+    {
+      new: true,
+      runValidators: true,
+      projection: { conversationId: 1, summary: 1, updatedAt: 1, _id: 0 },
+    },
+  )
+    .lean()
+    .exec();
+}
+
+export async function deleteUserSession(userId: string, conversationId: string) {
+  return ConversationModel.findOneAndDelete({ userId, conversationId }).exec();
+}

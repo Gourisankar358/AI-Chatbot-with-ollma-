@@ -73,9 +73,31 @@ Open http://localhost:3000. The first model download can take a while; Ollama ke
 
 On pushes to `main` and version tags, GitHub Actions builds and publishes frontend and backend images to GitHub Container Registry (GHCR); pull requests build without publishing. Make the packages public or authenticate to GHCR on the deployment host before pulling private images.
 
+## Deploy behind Nginx on a VPS
+
+Example Nginx server blocks are in `deploy/nginx/`: one serves the Next.js frontend on the main domain and one serves the API on a subdomain. Copy each file to your VPS Nginx `sites-available` directory, replace the example hostnames, then enable both sites. These examples expect Compose to publish the frontend on `127.0.0.1:3000` and backend on `127.0.0.1:4000`; restrict those ports to localhost in the Compose port mappings on the VPS so public traffic goes through Nginx.
+
+For example, with `example.com` and `api.example.com`, set `WEB_ORIGIN=https://example.com` in the VPS `.env`. Build the frontend with the public API URL set to `https://api.example.com/api` (set `NEXT_PUBLIC_API_URL` in the frontend build args). Then validate and reload Nginx with `sudo nginx -t` and `sudo systemctl reload nginx`. Configure DNS A records for both hostnames to point to the VPS, and enable HTTPS certificates for both hostnames before using the site in production.
+
 Registration requires a valid email and a password of at least 12 characters. `POST /api/auth/register` and `POST /api/auth/login` return a short-lived access token and set a rotating refresh token in an HTTP-only cookie. The browser keeps the access token in React state only; `POST /api/auth/refresh` restores it after reload. `POST /api/auth/logout` revokes the refresh session.
 
 Chat routes require a bearer access token. `GET /api/chat/sessions` lists the signed-in user's conversations, `GET /api/chat/sessions/:conversationId` loads one transcript, and `POST /api/chat` adds a turn. The session dropdown shows a preview from each conversation's first prompt and switches between the user's own sessions.
+
+## Retrieval augmented chat (RAG)
+
+The API embeds private knowledge snippets with Ollama's `nomic-embed-text` model and stores the text and vectors in MongoDB. To add source material, call the authenticated endpoint:
+
+```http
+POST /api/chat/knowledge
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"source":"team-notes","text":"Paste at least 20 characters of reference text here."}
+```
+
+The endpoint splits text into overlapping chunks and embeds them. You can also upload PDF, TXT, or DOCX files (up to 10 MB); the API extracts their text before chunking. Each chat request embeds the question and uses MongoDB Vector Search to retrieve up to four similar chunks belonging only to the signed-in user, then includes them as reference context for Ollama.
+
+Vector retrieval requires MongoDB Atlas or another MongoDB deployment that supports `$vectorSearch`; the default local `mongo:8` Compose service does not provide the Atlas Vector Search index capability. Configure an Atlas Vector Search index named `knowledge_vector_index` on the `knowledgechunks` collection with the definition in `deploy/mongodb/knowledge-vector-index.json`, and set `MONGODB_URI` to the Atlas connection string. The definition uses 768 dimensions for `nomic-embed-text` and filters by `userId`. Compose still pulls both the chat and embedding models automatically.
 
 ## Backend logging
 

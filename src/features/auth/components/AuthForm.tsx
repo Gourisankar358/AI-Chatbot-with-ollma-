@@ -19,6 +19,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -125,16 +126,37 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             </>
           )}
           <label htmlFor="auth-password">Password</label>
-          <input
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            id="auth-password"
-            maxLength={16}
-            minLength={8}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            type="password"
-            value={password}
-          />
+          <div className={styles.passwordField}>
+            <input
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              id="auth-password"
+              maxLength={16}
+              minLength={8}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              type={showPassword ? "text" : "password"}
+              value={password}
+            />
+            <button
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className={styles.passwordToggle}
+              onClick={() => setShowPassword((visible) => !visible)}
+              type="button"
+            >
+              {showPassword ? (
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                  <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8" />
+                  <path d="M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.8 4.3 10 7-.4.9-1.2 2-2.3 3M6.2 6.2C3.9 7.7 2.5 10 2 12c1.2 2.7 5 7 10 7 1.1 0 2.2-.2 3.2-.6" />
+                </svg>
+              ) : (
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              )}
+            </button>
+          </div>
           {mode === "register" && <p className={styles.passwordHint}>Use 8 to 16 characters.</p>}
           <Button disabled={isSubmitting} fullWidth size="large" type="submit" variant="primary">
             {isSubmitting ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}

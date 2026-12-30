@@ -101,6 +101,50 @@
   box-shadow: 0 0 0 3px #839b8125;
 }
 
+.passwordField {
+  position: relative;
+}
+
+.passwordField input {
+  padding-right: 44px;
+}
+
+.passwordToggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  transform: translateY(-50%);
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.passwordToggle:hover {
+  background: #edf1eb;
+  color: var(--green);
+}
+
+.passwordToggle:focus-visible {
+  outline: 2px solid #839b81;
+  outline-offset: 1px;
+}
+
+.passwordToggle svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
 .passwordHint {
   color: var(--muted);
   font-size: 10px;
@@ -167,17 +211,26 @@
   }
 }
 
-@media (max-width: 460px) {
+@media (max-width: 640px) {
   .authPage {
-    padding: 0 20px 34px;
+    width: 100%;
+    min-width: 0;
+    padding: 0 16px 28px;
   }
 
   .authHeader {
-    min-height: 66px;
+    width: 100%;
+    min-height: 64px;
+  }
+
+  .authHeader > div {
+    min-width: 0;
+    gap: 8px;
   }
 
   .authPanel {
-    padding: 28px 23px;
+    width: min(100%, 410px);
+    padding: 28px 22px;
   }
 }
 

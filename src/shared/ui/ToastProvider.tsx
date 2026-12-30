@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { PropsWithChildren } from "react";
+import { Button } from "./Button";
 import styles from "./ToastProvider.module.css";
 
 type ToastTone = "success" | "error" | "info";
@@ -21,9 +22,16 @@ function ToastItem({ toast, dismiss }: { toast: ToastMessage; dismiss: (id: numb
   return (
     <div className={`${styles.toast} ${styles[toast.tone]}`} role="status">
       <span>{toast.message}</span>
-      <button aria-label="Dismiss notification" onClick={() => dismiss(toast.id)} type="button">
+      <Button
+        aria-label="Dismiss notification"
+        className={styles.dismissButton}
+        onClick={() => dismiss(toast.id)}
+        size="small"
+        type="button"
+        variant="ghost"
+      >
         ×
-      </button>
+      </Button>
     </div>
   );
 }

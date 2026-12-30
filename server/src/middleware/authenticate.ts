@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import type { NextFunction, Request, Response } from "express";
 import { env } from "../config/env";
 import { createLogger } from "../lib/logger";
+import { sendError } from "../lib/api-response";
 
 const logger = createLogger("auth.middleware");
 
@@ -11,7 +12,7 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
 
   if (!token) {
     logger.warn({ requestId: req.id, path: req.path }, "Protected request missing access token");
-    res.status(401).json({ error: "Sign in to continue." });
+    sendError(res, "Sign in to continue.", 401);
     return;
   }
 
@@ -27,7 +28,7 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
         { requestId: req.id, path: req.path },
         "Protected request has invalid access claims",
       );
-      res.status(401).json({ error: "Your access token is invalid." });
+      sendError(res, "Your access token is invalid.", 401);
       return;
     }
 
@@ -38,6 +39,6 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
       { requestId: req.id, path: req.path },
       "Protected request has expired or invalid access token",
     );
-    res.status(401).json({ error: "Your access token has expired." });
+    sendError(res, "Your access token has expired.", 401);
   }
 }

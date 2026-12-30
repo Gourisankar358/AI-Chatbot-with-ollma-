@@ -4,11 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/hooks/useAuth";
-import { getChatSession, listChatSessions, sendChatMessage } from "@/features/chat/api/chat-api";
+import {
+  deleteChatSession,
+  getChatSession,
+  listChatSessions,
+  renameChatSession,
+  sendChatMessageStream,
+  uploadKnowledgeFile,
+} from "@/features/chat/api/chat-api";
 import { SiteHeader } from "@/shared/components/layout/SiteHeader";
 import { useToast } from "@/shared/ui/ToastProvider";
 import { Button } from "@/shared/ui/Button";
-import { Select } from "@/shared/ui/Select";
 import type { ChatMessage } from "@/features/chat/types/chat";
 import styles from "./ChatInterface.module.css";
 
@@ -19,16 +25,23 @@ const suggestions = [
 ];
 
 export function ChatInterface() {
-  const { user, signOut } = useAuth();
+  const { accessToken, user, signOut } = useAuth();
   const { notify } = useToast();
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const followLatestMessageRef = useRef(true);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isSavingKnowledge, setIsSavingKnowledge] = useState(false);
+  const [knowledgeFile, setKnowledgeFile] = useState<File | null>(null);
+  const [editingConversationId, setEditingConversationId] = useState<string | null>(null);
+  const [openActionsConversationId, setOpenActionsConversationId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const savingRenameRef = useRef(new Set<string>());
   const sessionQueryKey = ["chat", "sessions", user?.id] as const;
 
   const sessionsQuery = useQuery({
@@ -46,12 +59,27 @@ export function ChatInterface() {
     enabled: Boolean(user && activeSessionExists),
   });
   const sendMutation = useMutation({
-    mutationFn: (input: { conversationId: string; message: string }) => sendChatMessage(input),
-    onSuccess: (response) => {
-      setMessages((current) => [
-        ...current,
-        { id: crypto.randomUUID(), role: "assistant", content: response.reply },
-      ]);
+    mutationFn: (input: {
+      conversationId: string;
+      message: string;
+      assistantMessageId: string;
+    }) => {
+      if (!accessToken) throw new Error("Your session has expired. Please sign in again.");
+      return sendChatMessageStream(
+        { conversationId: input.conversationId, message: input.message },
+        accessToken,
+        (token) => {
+          setMessages((current) =>
+            current.map((item) =>
+              item.id === input.assistantMessageId
+                ? { ...item, content: item.content + token }
+                : item,
+            ),
+          );
+        },
+      );
+    },
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: sessionQueryKey });
     },
     onError: (requestError: Error) => {
@@ -86,20 +114,61 @@ export function ChatInterface() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isMobileMenuOpen]);
 
-  function submitMessage(text: string) {
+  useEffect(() => {
+    if (!followLatestMessageRef.current) return;
+    const transcript = transcriptRef.current;
+    if (transcript) {
+      transcript.scrollTo({ top: transcript.scrollHeight, behavior: "smooth" });
+    }
+  }, [messages]);
+
+  function handleTranscriptScroll() {
+    const transcript = transcriptRef.current;
+    if (!transcript) return;
+    const distanceFromBottom =
+      transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight;
+    followLatestMessageRef.current = distanceFromBottom < 120;
+  }
+
+  async function submitMessage(text: string) {
     const content = text.trim();
     if (!content || isSending) return;
+
+    if (knowledgeFile) {
+      setIsSavingKnowledge(true);
+      try {
+        const result = await uploadKnowledgeFile(knowledgeFile);
+        notify(`Added ${result.chunks} knowledge chunks from ${knowledgeFile.name}.`, "success");
+        setKnowledgeFile(null);
+      } catch (requestError) {
+        const message =
+          requestError instanceof Error ? requestError.message : "Unable to process the document.";
+        setError(message);
+        notify(message, "error");
+        setIsSavingKnowledge(false);
+        return;
+      }
+      setIsSavingKnowledge(false);
+    }
 
     const activeConversationId = conversationId ?? crypto.randomUUID();
     setConversationId(activeConversationId);
     setDraft("");
     if (textareaRef.current) textareaRef.current.style.height = "54px";
+    followLatestMessageRef.current = true;
     setError(null);
+    const userMessageId = crypto.randomUUID();
+    const assistantMessageId = crypto.randomUUID();
     sendMutation.mutate({
       conversationId: activeConversationId,
       message: content,
+      assistantMessageId,
     });
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", content }]);
+    setMessages((current) => [
+      ...current,
+      { id: userMessageId, role: "user", content },
+      { id: assistantMessageId, role: "assistant", content: "" },
+    ]);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -109,6 +178,7 @@ export function ChatInterface() {
 
   function startNewChat() {
     setIsMobileMenuOpen(false);
+    followLatestMessageRef.current = true;
     setMessages([]);
     setConversationId(null);
     setError(null);
@@ -125,6 +195,7 @@ export function ChatInterface() {
     }
 
     setError(null);
+    followLatestMessageRef.current = true;
     setConversationId(nextConversationId);
     try {
       const { session } = await queryClient.fetchQuery({
@@ -145,28 +216,70 @@ export function ChatInterface() {
     }
   }
 
+  async function renameSession(conversationId: string, title = editingTitle) {
+    const summary = title.trim();
+    if (!summary || savingRenameRef.current.has(conversationId)) return;
+    const currentSummary = sessions.find(
+      (session) => session.conversationId === conversationId,
+    )?.summary;
+    if (currentSummary === summary) {
+      setEditingConversationId(null);
+      setEditingTitle("");
+      setOpenActionsConversationId(null);
+      return;
+    }
+    savingRenameRef.current.add(conversationId);
+    try {
+      await renameChatSession(conversationId, summary);
+      setEditingConversationId(null);
+      setEditingTitle("");
+      setOpenActionsConversationId(null);
+      await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+      notify("Chat renamed", "success");
+    } catch (requestError) {
+      notify(
+        requestError instanceof Error ? requestError.message : "Unable to rename chat.",
+        "error",
+      );
+    } finally {
+      savingRenameRef.current.delete(conversationId);
+    }
+  }
+
+  async function deleteSession(deleteConversationId: string) {
+    try {
+      await deleteChatSession(deleteConversationId);
+      if (deleteConversationId === conversationId) startNewChat();
+      await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+      notify("Chat deleted", "success");
+    } catch (requestError) {
+      notify(
+        requestError instanceof Error ? requestError.message : "Unable to delete chat.",
+        "error",
+      );
+    }
+  }
+
   return (
     <main className={styles.shell}>
       <SiteHeader actionsClassName={styles.topbarRight} className={styles.topbar}>
+        <Button
+          aria-expanded={isMobileMenuOpen}
+          aria-label="Open chat history"
+          className={styles.mobileMenuButton}
+          onClick={() => setIsMobileMenuOpen(true)}
+          size="medium"
+          type="button"
+          variant="ghost"
+        >
+          <span />
+          <span />
+          <span />
+        </Button>
         <span className={styles.modelStatus}>
           <span className={styles.statusDot} />
           LOCAL MODEL
         </span>
-        <Select
-          aria-label="Switch chat session"
-          className={styles.sessionSelect}
-          disabled={isLoadingSessions || isLoadingSession || isSending}
-          onChange={(event) => void switchSession(event.target.value)}
-          size="medium"
-          value={conversationId ?? ""}
-        >
-          <option value="">Recent sessions</option>
-          {sessions.map((session) => (
-            <option key={session.conversationId} value={session.conversationId}>
-              {session.summary}
-            </option>
-          ))}
-        </Select>
         <Button onClick={startNewChat} size="small" variant="secondary">
           <span aria-hidden="true">+</span>
           <span>New chat</span>
@@ -185,13 +298,16 @@ export function ChatInterface() {
       >
         <div className={styles.mobileMenuHeader}>
           <span>Chat menu</span>
-          <button
+          <Button
             aria-label="Close chat menu"
+            className={styles.mobileMenuCloseButton}
             onClick={() => setIsMobileMenuOpen(false)}
+            size="small"
             type="button"
+            variant="ghost"
           >
             ×
-          </button>
+          </Button>
         </div>
 
         <Button
@@ -205,159 +321,379 @@ export function ChatInterface() {
           New chat
         </Button>
 
-        <label className={styles.mobileMenuLabel} htmlFor="mobile-session-select">
-          Recent sessions
-        </label>
-        <Select
-          aria-label="Switch chat session"
-          className={styles.mobileSessionSelect}
-          disabled={isLoadingSessions || isLoadingSession || isSending}
-          fullWidth
-          id="mobile-session-select"
-          onChange={(event) => void switchSession(event.target.value)}
-          size="medium"
-          value={conversationId ?? ""}
-        >
-          <option value="">Choose a session</option>
+        <div className={styles.mobileMenuLabel}>Recent chats</div>
+        <div className={styles.mobileHistoryList}>
           {sessions.map((session) => (
-            <option key={session.conversationId} value={session.conversationId}>
-              {session.summary}
-            </option>
-          ))}
-        </Select>
-
-        <div className={styles.mobileMenuFooter}>
-          <button
-            aria-expanded={isAccountMenuOpen}
-            aria-haspopup="menu"
-            className={styles.mobileAccountButton}
-            onClick={() => setIsAccountMenuOpen((open) => !open)}
-            type="button"
-          >
-            {user?.name ?? user?.email ?? "Account"} ⌄
-          </button>
-          <div
-            className={`${styles.mobileAccountMenu} ${isAccountMenuOpen ? styles.mobileAccountMenuOpen : ""}`}
-            role="menu"
-          >
-            <span className={styles.mobileAccountItem}>{user?.email}</span>
-            <button
-              aria-label="Logout"
-              className={styles.mobileSignOutButton}
-              onClick={() => {
-                signOut();
-                setIsAccountMenuOpen(false);
-                setIsMobileMenuOpen(false);
-              }}
-              type="button"
+            <div
+              className={`${styles.historyItem} ${conversationId === session.conversationId ? styles.historyItemActive : ""} ${openActionsConversationId === session.conversationId ? styles.historyItemActionsOpen : ""}`}
+              key={session.conversationId}
             >
-              Logout
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <section className={styles.chatArea} aria-label="Chat">
-        <div className={styles.transcript} aria-live="polite">
-          {messages.length === 0 ? (
-            <div className={styles.welcome}>
-              <span className={styles.eyebrow}>A LITTLE ROOM TO THINK</span>
-              <h1>
-                What&apos;s on
-                <br />
-                your mind<span>?</span>
-              </h1>
-              <p>Start anywhere. We can work it out together.</p>
-              {error && (
-                <p className={styles.errorMessage} role="alert">
-                  {error}
-                </p>
+              {editingConversationId === session.conversationId ? (
+                <form
+                  className={styles.renameForm}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void renameSession(session.conversationId);
+                  }}
+                >
+                  <input
+                    aria-label="Chat title"
+                    autoFocus
+                    className={styles.renameInput}
+                    maxLength={140}
+                    onChange={(event) => setEditingTitle(event.target.value)}
+                    onBlur={(event) =>
+                      void renameSession(session.conversationId, event.currentTarget.value)
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void renameSession(session.conversationId, event.currentTarget.value);
+                      }
+                      if (event.key === "Escape") {
+                        setEditingConversationId(null);
+                        setEditingTitle("");
+                      }
+                    }}
+                    value={editingTitle}
+                  />
+                </form>
+              ) : (
+                <Button
+                  className={styles.historyTitleButton}
+                  disabled={isLoadingSession || isSending}
+                  onClick={() => void switchSession(session.conversationId)}
+                  size="medium"
+                  type="button"
+                  variant="ghost"
+                >
+                  <span className={styles.historyTitleText}>{session.summary}</span>
+                </Button>
               )}
-              <div className={styles.suggestions}>
-                {suggestions.map((suggestion, index) => (
-                  <button
-                    className={styles.suggestion}
-                    key={suggestion}
-                    onClick={() => void submitMessage(suggestion)}
+              <Button
+                aria-expanded={openActionsConversationId === session.conversationId}
+                aria-label={`Actions for ${session.summary}`}
+                className={styles.historyActionsToggle}
+                onClick={() =>
+                  setOpenActionsConversationId((current) =>
+                    current === session.conversationId ? null : session.conversationId,
+                  )
+                }
+                size="small"
+                type="button"
+                variant="ghost"
+              >
+                ···
+              </Button>
+              {editingConversationId !== session.conversationId && (
+                <div className={styles.historyActions}>
+                  <Button
+                    onClick={() => {
+                      setOpenActionsConversationId(null);
+                      setEditingConversationId(session.conversationId);
+                      setEditingTitle(session.summary);
+                    }}
+                    size="small"
                     type="button"
+                    variant="ghost"
                   >
-                    <span className={styles.suggestionNumber}>0{index + 1}</span>
-                    <span>{suggestion}</span>
-                    <span className={styles.suggestionArrow} aria-hidden="true">
-                      ↗
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className={styles.messageList}>
-              {messages.map((message) =>
-                message.role === "user" ? (
-                  <div className={styles.userMessageGroup} key={message.id}>
-                    <span className={styles.userLabel}>{user?.name ?? user?.email ?? "You"}</span>
-                    <article className={styles.userMessage}>
-                      <p>{message.content}</p>
-                    </article>
-                  </div>
-                ) : (
-                  <article className={styles.assistantMessage} key={message.id}>
-                    <span className={styles.assistantLabel}>GS</span>
-                    <p>{message.content}</p>
-                  </article>
-                ),
-              )}
-              {isSending && (
-                <div className={styles.thinking} role="status">
-                  <span /> <span /> <span />
-                  <span className={styles.srOnly}>GS is thinking</span>
+                    Rename
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      if (window.confirm("Delete this chat?"))
+                        void deleteSession(session.conversationId);
+                    }}
+                    size="small"
+                    type="button"
+                    variant="danger"
+                  >
+                    Delete
+                  </Button>
                 </div>
               )}
-              {error && (
-                <p className={styles.errorMessage} role="alert">
-                  {error}
-                </p>
-              )}
             </div>
+          ))}
+          {!isLoadingSessions && sessions.length === 0 && (
+            <span className={styles.historyEmpty}>No chats yet</span>
           )}
         </div>
 
-        <div className={styles.composerWrap}>
-          <form className={styles.composer} onSubmit={handleSubmit}>
-            <textarea
-              aria-label="Your message"
-              onChange={(event) => {
-                const textarea = event.currentTarget;
-                setDraft(textarea.value);
-                textarea.style.height = "auto";
-                textarea.style.height = `${textarea.scrollHeight}px`;
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  void submitMessage(draft);
-                }
-              }}
-              placeholder="Write what you’re thinking..."
-              ref={textareaRef}
-              rows={1}
-              value={draft}
-            />
-            <div className={styles.composerFooter}>
-              <span className={styles.composerHint}>SHIFT + ENTER FOR A NEW LINE</span>
-              <button
-                aria-label="Send message"
-                className={styles.sendButton}
-                disabled={!draft.trim() || isSending}
-                type="submit"
-              >
-                <span aria-hidden="true">↑</span>
-              </button>
-            </div>
-          </form>
-          <p className={styles.privacyNote}>Your messages are saved to your MongoDB database.</p>
+        <div className={styles.mobileMenuFooter}>
+          <div className={styles.mobileIdentity}>
+            <strong>{user?.name ?? "Account"}</strong>
+            <span>{user?.email}</span>
+          </div>
+          <Button
+            aria-label="Logout"
+            className={styles.mobileSignOutButton}
+            onClick={() => {
+              void signOut();
+              setIsMobileMenuOpen(false);
+            }}
+            size="small"
+            type="button"
+            variant="danger"
+          >
+            Logout
+          </Button>
         </div>
-      </section>
+      </aside>
+
+      <div className={styles.workspaceBody}>
+        <aside className={styles.historySidebar} aria-label="Chat history">
+          <Button
+            fullWidth
+            onClick={startNewChat}
+            size="large"
+            variant="primary"
+            className={styles.sidebarNewChatButton}
+          >
+            <span aria-hidden="true">＋</span>
+            New chat
+          </Button>
+
+          <div className={styles.historyHeading}>Chat history</div>
+          <div className={styles.historyList}>
+            {sessions.map((session) => (
+              <div
+                className={`${styles.historyItem} ${conversationId === session.conversationId ? styles.historyItemActive : ""} ${openActionsConversationId === session.conversationId ? styles.historyItemActionsOpen : ""}`}
+                key={session.conversationId}
+              >
+                {editingConversationId === session.conversationId ? (
+                  <form
+                    className={styles.renameForm}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void renameSession(session.conversationId);
+                    }}
+                  >
+                    <input
+                      aria-label="Chat title"
+                      autoFocus
+                      className={styles.renameInput}
+                      maxLength={140}
+                      onChange={(event) => setEditingTitle(event.target.value)}
+                      onBlur={(event) =>
+                        void renameSession(session.conversationId, event.currentTarget.value)
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void renameSession(session.conversationId, event.currentTarget.value);
+                        }
+                        if (event.key === "Escape") {
+                          setEditingConversationId(null);
+                          setEditingTitle("");
+                        }
+                      }}
+                      value={editingTitle}
+                    />
+                  </form>
+                ) : (
+                  <Button
+                    className={styles.historyTitleButton}
+                    disabled={isLoadingSession || isSending}
+                    onClick={() => void switchSession(session.conversationId)}
+                    size="medium"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <span className={styles.historyTitleText}>{session.summary}</span>
+                  </Button>
+                )}
+
+                <Button
+                  aria-expanded={openActionsConversationId === session.conversationId}
+                  aria-label={`Actions for ${session.summary}`}
+                  className={styles.historyActionsToggle}
+                  onClick={() =>
+                    setOpenActionsConversationId((current) =>
+                      current === session.conversationId ? null : session.conversationId,
+                    )
+                  }
+                  size="small"
+                  type="button"
+                  variant="ghost"
+                >
+                  ···
+                </Button>
+
+                {editingConversationId !== session.conversationId && (
+                  <div className={styles.historyActions}>
+                    <Button
+                      aria-label={`Rename ${session.summary}`}
+                      onClick={() => {
+                        setOpenActionsConversationId(null);
+                        setEditingConversationId(session.conversationId);
+                        setEditingTitle(session.summary);
+                      }}
+                      size="small"
+                      type="button"
+                      variant="ghost"
+                    >
+                      Rename
+                    </Button>
+                    <Button
+                      aria-label={`Delete ${session.summary}`}
+                      onClick={() => {
+                        if (window.confirm("Delete this chat?"))
+                          void deleteSession(session.conversationId);
+                      }}
+                      size="small"
+                      type="button"
+                      variant="danger"
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {isLoadingSessions && <span className={styles.historyEmpty}>Loading chats...</span>}
+            {!isLoadingSessions && sessions.length === 0 && (
+              <span className={styles.historyEmpty}>No chats yet</span>
+            )}
+          </div>
+        </aside>
+
+        <section className={styles.chatArea} aria-label="Chat">
+          <div
+            className={`${styles.transcript} ${messages.length ? styles.transcriptWithMessages : ""}`}
+            ref={transcriptRef}
+            onScroll={handleTranscriptScroll}
+            aria-live="polite"
+          >
+            {messages.length === 0 ? (
+              <div className={styles.welcome}>
+                <span className={styles.eyebrow}>A LITTLE ROOM TO THINK</span>
+                <h1>
+                  What&apos;s on
+                  <br />
+                  your mind<span>?</span>
+                </h1>
+                <p>Start anywhere. We can work it out together.</p>
+                {error && (
+                  <p className={styles.errorMessage} role="alert">
+                    {error}
+                  </p>
+                )}
+                <div className={styles.suggestions}>
+                  {suggestions.map((suggestion, index) => (
+                    <Button
+                      className={styles.suggestion}
+                      key={suggestion}
+                      onClick={() => void submitMessage(suggestion)}
+                      size="medium"
+                      type="button"
+                      variant="secondary"
+                    >
+                      <span className={styles.suggestionNumber}>0{index + 1}</span>
+                      <span>{suggestion}</span>
+                      <span className={styles.suggestionArrow} aria-hidden="true">
+                        ↗
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className={styles.messageList}>
+                {messages.map((message) =>
+                  message.role === "user" ? (
+                    <div className={styles.userMessageGroup} key={message.id}>
+                      <span className={styles.userLabel}>{user?.name ?? user?.email ?? "You"}</span>
+                      <article className={styles.userMessage}>
+                        <p>{message.content}</p>
+                      </article>
+                    </div>
+                  ) : (
+                    <article className={styles.assistantMessage} key={message.id}>
+                      <span className={styles.assistantLabel}>GS</span>
+                      <p>{message.content}</p>
+                    </article>
+                  ),
+                )}
+                {isSending && (
+                  <div className={styles.thinking} role="status">
+                    <span /> <span /> <span />
+                    <span className={styles.srOnly}>GS is thinking</span>
+                  </div>
+                )}
+                {error && (
+                  <p className={styles.errorMessage} role="alert">
+                    {error}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className={styles.composerWrap}>
+            <form className={styles.composer} onSubmit={handleSubmit}>
+              <textarea
+                aria-label="Your message"
+                onChange={(event) => {
+                  const textarea = event.currentTarget;
+                  setDraft(textarea.value);
+                  textarea.style.height = "auto";
+                  textarea.style.height = `${textarea.scrollHeight}px`;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void submitMessage(draft);
+                  }
+                }}
+                placeholder="Write what you’re thinking..."
+                ref={textareaRef}
+                rows={1}
+                value={draft}
+              />
+              <div className={styles.composerFooter}>
+                <div className={styles.composerTools}>
+                  <span className={styles.composerHint}>SHIFT + ENTER FOR A NEW LINE</span>
+                  <label
+                    className={styles.attachButton}
+                    htmlFor="chat-knowledge-file"
+                    title="Upload a document or image for reference"
+                  >
+                    {isSavingKnowledge
+                      ? "Indexing…"
+                      : knowledgeFile
+                        ? knowledgeFile.name
+                        : "＋ Attach file"}
+                  </label>
+                  <input
+                    accept=".pdf,.txt,.docx,.pptx,.xlsx,.odt,.ods,.odp,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*"
+                    className={styles.fileInput}
+                    disabled={isSavingKnowledge}
+                    id="chat-knowledge-file"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) {
+                        setKnowledgeFile(file);
+                      }
+                    }}
+                    type="file"
+                  />
+                </div>
+                <Button
+                  aria-label="Send message"
+                  className={styles.sendButton}
+                  disabled={!draft.trim() || isSending || isSavingKnowledge}
+                  size="medium"
+                  type="submit"
+                  variant="primary"
+                >
+                  <span aria-hidden="true">↑</span>
+                </Button>
+              </div>
+            </form>
+            <p className={styles.privacyNote}>Your messages are saved to your MongoDB database.</p>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

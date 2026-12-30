@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PropsWithChildren } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { Button } from "@/shared/ui/Button";
 import styles from "./SiteHeader.module.css";
 
 type SiteHeaderProps = PropsWithChildren<{
@@ -56,49 +57,57 @@ export function SiteHeader({ children, className, actionsClassName }: SiteHeader
         {children}
 
         <div className={styles.accountMenu} ref={accountRef}>
-          <button
+          <Button
             aria-expanded={isAccountOpen}
             aria-haspopup="menu"
             className={styles.accountButton}
             onClick={() => setIsAccountOpen((current) => !current)}
+            size="medium"
             type="button"
+            variant="ghost"
           >
             {user?.name ?? "Account"}
             <span aria-hidden="true">⌄</span>
-          </button>
+          </Button>
 
           {isAccountOpen && (
             <div aria-label="Account menu" className={styles.accountDropdown} role="menu">
               {user ? (
                 <>
                   <span className={styles.accountIdentity}>{user.email}</span>
-                  <button
+                  <Button
                     className={styles.accountMenuItem}
                     onClick={() => void handleSignOut()}
                     role="menuitem"
+                    size="medium"
                     type="button"
+                    variant="danger"
                   >
                     Logout
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
-                  <Link
+                  <Button
                     className={styles.accountMenuItem}
                     href="/login"
                     role="menuitem"
                     onClick={() => setIsAccountOpen(false)}
+                    size="medium"
+                    variant="ghost"
                   >
                     Login
-                  </Link>
-                  <Link
+                  </Button>
+                  <Button
                     className={styles.accountMenuItem}
                     href="/register"
                     role="menuitem"
                     onClick={() => setIsAccountOpen(false)}
+                    size="medium"
+                    variant="ghost"
                   >
                     Create new account
-                  </Link>
+                  </Button>
                 </>
               )}
             </div>

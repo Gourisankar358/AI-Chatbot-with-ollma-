@@ -10,6 +10,7 @@ import {
 } from "./auth.service";
 import { loginSchema, registerSchema } from "./auth.validation";
 import { createLogger } from "../../lib/logger";
+import { sendError, sendNoContent, sendSuccess } from "../../lib/api-response";
 
 const logger = createLogger("auth.controller");
 
@@ -32,11 +33,11 @@ function sendAuthResponse(
 ) {
   const { refreshToken, ...response } = result;
   res.cookie(refreshCookieName, refreshToken, refreshCookieOptions);
-  res.status(statusCode).json(response);
+  sendSuccess(res, response, statusCode);
 }
 
 function validationError(res: Response) {
-  res.status(400).json({ error: "Enter valid account details." });
+  sendError(res, "Enter valid account details.", 400);
 }
 
 export async function postRegister(req: Request, res: Response, next: NextFunction) {
@@ -79,7 +80,7 @@ export async function postRefresh(req: Request, res: Response, next: NextFunctio
   const token = req.cookies?.[refreshCookieName] as string | undefined;
   if (!token) {
     logger.warn({ requestId: req.id }, "Refresh requested without a cookie");
-    res.status(401).json({ error: "Sign in to continue." });
+    sendError(res, "Sign in to continue.", 401);
     return;
   }
 
@@ -98,10 +99,10 @@ export async function postLogout(req: Request, res: Response) {
   await logout(token);
   logger.info({ requestId: req.id }, "Logout completed");
   res.clearCookie(refreshCookieName, refreshCookieBaseOptions);
-  res.status(204).end();
+  sendNoContent(res);
 }
 
 export function getCurrentUser(req: Request, res: Response) {
   if (!req.auth) throw new AuthError(401, "Sign in to continue.");
-  res.json({ user: { id: req.auth.userId, email: req.auth.email } });
+  sendSuccess(res, { user: { id: req.auth.userId, email: req.auth.email } });
 }

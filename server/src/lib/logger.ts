@@ -5,6 +5,19 @@ const rootLogger = pino({
   level: env.LOG_LEVEL,
   base: { service: "gs-api" },
   timestamp: pino.stdTimeFunctions.isoTime,
+  ...(env.NODE_ENV === "development"
+    ? {
+        transport: {
+          target: "pino-pretty",
+          options: {
+            colorize: true,
+            translateTime: "SYS:standard",
+            ignore: "pid,hostname",
+            singleLine: false,
+          },
+        },
+      }
+    : {}),
   redact: {
     paths: [
       "*.password",

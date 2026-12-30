@@ -73,6 +73,17 @@
   color: var(--rust);
 }
 
+.danger {
+  border-color: transparent;
+  background: transparent;
+  color: var(--rust-dark, #9c3d2c);
+}
+
+.danger:hover:not(:disabled) {
+  border-color: #f0c7bd;
+  background: #f8d7da;
+}
+
 .small {
   min-height: 32px;
   padding: 0 10px;

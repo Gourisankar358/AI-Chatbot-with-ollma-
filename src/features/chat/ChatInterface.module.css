@@ -4,7 +4,7 @@
   height: calc(100dvh - 38px);
   min-height: 0;
   flex-direction: column;
-  padding: 0 5.2%;
+  padding: 0 24px;
 }
 
 .topbar {
@@ -103,11 +103,17 @@
 
 .chatArea {
   display: flex;
-  width: min(100%, 760px);
+  width: auto;
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  align-self: center;
+  align-self: stretch;
+  margin: 0 0 12px 18px;
+  padding: 0 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgb(248 249 243 / 88%);
+  box-shadow: 0 10px 30px rgb(32 61 50 / 7%);
 }
 
 .transcript {
@@ -119,7 +125,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  margin-top: 16px;
   padding: 50px 20px 28px 0;
+}
+
+.transcriptWithMessages {
+  justify-content: flex-start;
 }
 
 .welcome {
@@ -207,7 +218,7 @@
   width: 100%;
   flex-direction: column;
   gap: 22px;
-  margin: auto 0;
+  margin: 0;
   padding: 12px 0;
 }
 
@@ -338,6 +349,34 @@
   justify-content: space-between;
 }
 
+.composerTools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.attachButton {
+  max-width: min(42vw, 260px);
+  overflow: hidden;
+  padding: 7px 10px;
+  border: 1px solid #d7dfd3;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachButton:hover {
+  background: #f0f4ec;
+}
+
+.fileInput {
+  display: none;
+}
+
 .composerHint {
   color: #929d92;
   font-size: 9px;
@@ -442,6 +481,7 @@
     border: 1px solid var(--line);
     border-radius: 12px;
     background: #fbfcf8;
+    cursor: pointer;
   }
 
   .mobileMenuButton span {
@@ -503,9 +543,11 @@
     font-size: 20px;
   }
 
-  .mobileMenuHeader button {
+  .mobileMenuCloseButton {
     width: 38px;
     height: 38px;
+    min-height: 38px;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--muted);
@@ -559,11 +601,26 @@
     margin-top: auto;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
   }
 
-  .mobileMenuFooter span {
+  .mobileIdentity {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .mobileIdentity strong {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobileIdentity span {
     max-width: 180px;
     overflow: hidden;
     color: var(--muted);
@@ -572,6 +629,7 @@
   }
 
   .mobileMenuFooter button {
+    flex: 0 0 auto;
     border: 0;
     background: transparent;
     color: var(--rust);
@@ -582,9 +640,16 @@
 
   .chatArea {
     width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
 
   .transcript {
+    margin-top: 16px;
     padding: 24px 16px 20px;
   }
 
@@ -697,7 +762,7 @@
   }
 
   .mobileSignOutButton {
-    margin-top: 8px;
+    margin-top: 0;
     padding: 10px 12px;
     border: 0;
     border-radius: 6px;
@@ -715,5 +780,248 @@
   .mobileSignOutButton:hover {
     background: #f8d7da;
     color: var(--rust-dark);
+  }
+
+  .historySidebar {
+    display: none;
+  }
+
+  .workspaceBody {
+    width: 100%;
+    padding-top: 0;
+  }
+
+  .mobileHistoryList {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    margin-top: 8px;
+  }
+
+  .mobileHistoryList .historyActions {
+    display: none;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .mobileHistoryList .historyItemActionsOpen .historyActions {
+    display: flex;
+    opacity: 1;
+  }
+
+  .mobileHistoryList .historyActionsToggle {
+    display: grid;
+  }
+}
+
+.workspaceBody {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  padding-top: 12px;
+}
+
+.historySidebar {
+  display: flex;
+  width: 320px;
+  min-width: 300px;
+  min-height: 0;
+  flex-direction: column;
+  padding: 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(248 249 243 / 88%);
+  box-shadow: 0 8px 24px rgb(32 61 50 / 6%);
+}
+
+.sidebarNewChatButton {
+  margin-bottom: 18px;
+}
+
+.historyHeading {
+  margin: 0 8px 8px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.historyList {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.historyItem {
+  position: relative;
+  display: grid;
+  min-height: 42px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 9px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #fbfcf8c7;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+
+.historyItem:hover,
+.historyItemActive {
+  border-color: var(--line);
+  background: #f0f3eb;
+}
+
+.historyTitleButton {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.historyTitleText {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.historyActions {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% - 4px);
+  right: 8px;
+  display: flex;
+  min-width: 104px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 5px 16px rgb(32 61 50 / 12%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.historyItem:hover .historyActions,
+.historyActionsToggle:focus-visible + .historyActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.historyActionsToggle {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.historyItem:hover .historyActionsToggle,
+.historyItem:focus-within .historyActionsToggle {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.historyActions button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 28px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+}
+
+.historyActions button:hover {
+  background: #f0f3eb;
+}
+
+.historyActions button:last-child {
+  color: var(--rust);
+}
+
+.renameForm,
+.renameInput {
+  width: 100%;
+}
+
+.renameInput {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #a9b9a6;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.historyEmpty {
+  display: block;
+  padding: 12px 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .historyItem {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .historySidebar {
+    display: none;
+  }
+
+  .historyActionsToggle {
+    display: grid;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mobileHistoryList .historyActions {
+    top: calc(100% - 4px);
+    right: 6px;
+    display: flex;
+    padding: 7px;
+    opacity: 0;
+    pointer-events: none;
+    transform: none;
+  }
+
+  .mobileHistoryList .historyItemActionsOpen .historyActions {
+    opacity: 1;
+    pointer-events: auto;
   }
 }

@@ -16,7 +16,7 @@ import type { AuthResponse, AuthUser } from "./auth.types";
 
 const logger = createLogger("auth.service");
 
-export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
 
 export class AuthError extends Error {
   constructor(

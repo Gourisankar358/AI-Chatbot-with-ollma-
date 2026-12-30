@@ -119,11 +119,12 @@
     width: 30px;
   }
   .accountDropdown {
-    width: 100vw;
-    left: 0;
-    right: 0;
-    top: 56px;
-    border-radius: 0;
-    box-shadow: none;
+    position: fixed;
+    top: 64px;
+    right: 12px;
+    left: auto;
+    width: min(220px, calc(100vw - 24px));
+    border-radius: 8px;
+    box-shadow: 0 14px 35px rgb(32 61 50 / 14%);
   }
 }
