@@ -7,12 +7,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
-  MONGODB_URI: z
-    .string()
-    .min(1)
-    .default(
-      "mongodb+srv://gouriatlantistech_db_user:TkJFS2zghvV0CWyQ@cluster0.ifwebmx.mongodb.net/gs",
-    ),
+  MONGODB_URI: z.string().min(1).default(""),
   OLLAMA_BASE_URL: z.string().url().default("http://127.0.0.1:11434"),
   OLLAMA_MODEL: z.string().min(1).default("llama3.2"),
   OLLAMA_EMBEDDING_MODEL: z.string().min(1).default("nomic-embed-text"),
